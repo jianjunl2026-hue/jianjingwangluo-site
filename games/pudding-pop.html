@@ -1,0 +1,158 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-5375975061289524"><title>布丁碰碰乐 H5三消小游戏在线玩 - 武汉见鲸</title><meta name="description" content="布丁碰碰乐H5版：交换相邻布丁凑齐三个消除，30步挑战目标分，免下载直接玩。"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5375975061289524" crossorigin="anonymous"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#16202a;background:#fff7fa}header,footer{background:#0f2a3d;color:#fff;padding:14px 20px}nav a{color:#cfe8ff;margin-right:16px;text-decoration:none}main{max-width:640px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0}.hud{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin:10px 0}.bar{height:12px;background:#f3dbe6;border-radius:999px;overflow:hidden;margin-bottom:14px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff8fb5,#ff5f8f);transition:width .3s}.board{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;background:#ffeef5;padding:10px;border-radius:18px;box-shadow:0 8px 24px rgba(180,60,110,.16);touch-action:none;user-select:none}.cell{aspect-ratio:1;border:0;border-radius:26% 26% 34% 34%;cursor:pointer;font-size:clamp(17px,5.4vw,27px);color:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;box-shadow:inset 0 -6px 0 rgba(0,0,0,.14),inset 0 5px 6px rgba(255,255,255,.5);transition:transform .13s,opacity .18s;padding:0}.cell.sel{outline:3px solid #0f2a3d;transform:scale(1.1)}.cell.pop{opacity:0;transform:scale(.4)}.cell.hint{outline:3px dashed #ff8a3d}.ctl{display:flex;gap:10px;margin-top:16px}.ctl button{flex:1;background:#e84393;border:0;color:#fff;font-size:16px;font-weight:700;padding:13px 10px;border-radius:999px;cursor:pointer}.ctl button:disabled{background:#d8b7c8;cursor:default}.msg{min-height:30px;font-size:19px;font-weight:700;color:#c2186b;margin-top:14px;text-align:center}p{line-height:1.9;color:#4a3340}
+</style></head><body><header><strong>武汉见鲸网络科技有限公司</strong><nav><a href="/">首页</a><a href="/games/">H5小游戏</a><a href="/games/cant-stop.html">停不下来</a><a href="/games/no-empty-cup.html">不许空杯</a></nav></header><main>
+<h1>布丁碰碰乐 · 轻量三消</h1>
+<div class="hud"><span>分数 <b id="score">0</b> / 目标 3000</span><span>剩余步数 <b id="moves">30</b></span><span>最高分 <b id="best">0</b></span></div>
+<div class="bar"><i id="prog"></i></div>
+<div class="board" id="board"></div>
+<div class="msg" id="msg">点一个布丁，再点相邻的布丁交换（也可以滑动）</div>
+<div class="ctl"><button id="hintBtn">💡 提示</button><button id="restartBtn">重新开始</button></div>
+<p>玩法：交换相邻两个布丁，横或竖凑齐 3 个以上相同布丁即可消除得分，消除后上方布丁下落补位，可能连锁消除、分数翻倍。30 步内拿到 3000 分算挑战成功。没有可消除的交换时棋盘会自动洗牌，不扣步数。</p>
+</main><footer>© 武汉见鲸网络科技有限公司 · 联系邮箱 jianjun@jianjingwangluo.cn</footer>
+<script>
+(function(){
+"use strict";
+var N=8,TYPES=5,TARGET=3000,MAXMOVES=30;
+var FACES=['🍓','🍋','🍇','🍊','🫐'];
+var BG=['linear-gradient(#ffb3c6,#ff5f8f)','linear-gradient(#ffe9a3,#f5b921)','linear-gradient(#d5b3ff,#8e44ad)','linear-gradient(#ffd0a3,#f2762e)','linear-gradient(#a9c8ff,#3b6fd4)'];
+var boardEl=document.getElementById('board'),msgEl=document.getElementById('msg');
+var scoreEl=document.getElementById('score'),movesEl=document.getElementById('moves'),bestEl=document.getElementById('best'),progEl=document.getElementById('prog');
+var hintBtn=document.getElementById('hintBtn');
+var grid=[],selected=-1,score=0,moves=MAXMOVES,busy=false,over=false;
+var best=+(localStorage.getItem('pudding-best')||0);bestEl.textContent=best;
+function rnd(){return Math.floor(Math.random()*TYPES);}
+function idx(r,c){return r*N+c;}
+function findMatches(g){
+  var hit={},r,c,k;
+  for(r=0;r<N;r++){c=0;while(c<N){k=1;while(c+k<N&&g[idx(r,c+k)]===g[idx(r,c)])k++;
+    if(k>=3)for(var i=0;i<k;i++)hit[idx(r,c+i)]=1;c+=k;}}
+  for(c=0;c<N;c++){r=0;while(r<N){k=1;while(r+k<N&&g[idx(r+k,c)]===g[idx(r,c)])k++;
+    if(k>=3)for(var j=0;j<k;j++)hit[idx(r+j,c)]=1;r+=k;}}
+  return Object.keys(hit).map(Number);
+}
+function possibleMove(g){
+  var dirs=[[0,1],[1,0]];
+  for(var r=0;r<N;r++)for(var c=0;c<N;c++)for(var d=0;d<2;d++){
+    var r2=r+dirs[d][0],c2=c+dirs[d][1];if(r2>=N||c2>=N)continue;
+    var a=idx(r,c),b=idx(r2,c2),t=g[a];g[a]=g[b];g[b]=t;
+    var ok=findMatches(g).length>0;
+    t=g[a];g[a]=g[b];g[b]=t;
+    if(ok)return[a,b];
+  }
+  return null;
+}
+function newGrid(){
+  do{
+    grid=[];
+    for(var r=0;r<N;r++)for(var c=0;c<N;c++){
+      var v;
+      do{v=rnd();}
+      while((c>=2&&grid[idx(r,c-1)]===v&&grid[idx(r,c-2)]===v)||
+            (r>=2&&grid[idx(r-1,c)]===v&&grid[idx(r-2,c)]===v));
+      grid.push(v);
+    }
+  }while(!possibleMove(grid.slice()));
+}
+function render(popSet,hintSet){
+  boardEl.innerHTML='';
+  grid.forEach(function(v,i){
+    var b=document.createElement('button');
+    b.className='cell'+(i===selected?' sel':'')+(popSet&&popSet[i]?' pop':'')+(hintSet&&hintSet[i]?' hint':'');
+    b.style.background=BG[v];b.textContent=FACES[v];
+    b.dataset.i=i;b.setAttribute('aria-label','布丁'+(i+1));
+    boardEl.appendChild(b);
+  });
+  scoreEl.textContent=score;movesEl.textContent=moves;
+  progEl.style.width=Math.min(100,score/TARGET*100)+'%';
+  hintBtn.disabled=busy||over;
+}
+function sleep(ms){return new Promise(function(res){setTimeout(res,ms);});}
+function collapse(){
+  for(var c=0;c<N;c++){
+    var stack=[];
+    for(var r=N-1;r>=0;r--)if(grid[idx(r,c)]>=0)stack.push(grid[idx(r,c)]);
+    for(r=N-1;r>=0;r--)grid[idx(r,c)]=stack.length?stack.shift():rnd();
+  }
+}
+async function resolve(){
+  var combo=0;
+  while(true){
+    var m=findMatches(grid);
+    if(m.length===0)break;
+    combo++;
+    var gained=m.length*10*combo+(m.length>3?(m.length-3)*20:0);
+    score+=gained;
+    var pop={};m.forEach(function(i){pop[i]=1;});
+    msgEl.textContent=(combo>1?'连锁 ×'+combo+'！':'消除 '+m.length+' 个')+' +'+gained+' 分';
+    render(pop);await sleep(230);
+    m.forEach(function(i){grid[i]=-1;});
+    collapse();render();await sleep(190);
+  }
+  if(!possibleMove(grid.slice())){
+    msgEl.textContent='没有可消除的交换，自动洗牌（不扣步数）';
+    await sleep(650);newGrid();render();
+  }
+}
+async function trySwap(a,b){
+  if(busy||over)return;
+  busy=true;selected=-1;
+  var t=grid[a];grid[a]=grid[b];grid[b]=t;render();await sleep(160);
+  if(findMatches(grid).length===0){
+    t=grid[a];grid[a]=grid[b];grid[b]=t;render();
+    msgEl.textContent='这样换凑不齐三个，再试试';
+    busy=false;render();return;
+  }
+  moves--;
+  await resolve();
+  busy=false;
+  if(moves<=0){
+    over=true;
+    if(score>best){best=score;localStorage.setItem('pudding-best',best);bestEl.textContent=best;}
+    msgEl.textContent=score>=TARGET?'🎉 挑战成功！'+score+' 分，布丁大师！':'步数用完，'+score+' 分，差 '+(TARGET-score)+' 分到目标，再来一局';
+  }
+  render();
+}
+function adjacent(a,b){
+  var ra=Math.floor(a/N),ca=a%N,rb=Math.floor(b/N),cb=b%N;
+  return Math.abs(ra-rb)+Math.abs(ca-cb)===1;
+}
+var downAt=null,downPos=null;
+boardEl.addEventListener('pointerdown',function(e){
+  var cell=e.target.closest('.cell');if(!cell)return;
+  downAt=+cell.dataset.i;downPos={x:e.clientX,y:e.clientY};
+});
+boardEl.addEventListener('pointerup',function(e){
+  if(downAt===null||busy||over)return;
+  var dx=e.clientX-downPos.x,dy=e.clientY-downPos.y,a=downAt;downAt=null;
+  if(Math.max(Math.abs(dx),Math.abs(dy))>24){
+    var r=Math.floor(a/N),c=a%N;
+    if(Math.abs(dx)>Math.abs(dy))c+=dx>0?1:-1;else r+=dy>0?1:-1;
+    if(r<0||r>=N||c<0||c>=N)return;
+    trySwap(a,idx(r,c));return;
+  }
+  var cell=e.target.closest('.cell');if(!cell)return;
+  var b=+cell.dataset.i;
+  if(selected===-1){selected=b;render();}
+  else if(selected===b){selected=-1;render();}
+  else if(adjacent(selected,b)){trySwap(selected,b);}
+  else{selected=b;render();}
+});
+hintBtn.addEventListener('click',function(){
+  if(busy||over)return;
+  var mv=possibleMove(grid.slice());
+  if(!mv){msgEl.textContent='没有可消除的交换，马上洗牌';return;}
+  var hint={};hint[mv[0]]=1;hint[mv[1]]=1;
+  msgEl.textContent='试试交换虚线框里的两个布丁';
+  render(null,hint);
+  setTimeout(function(){if(!busy)render();},1600);
+});
+document.getElementById('restartBtn').addEventListener('click',start);
+function start(){
+  score=0;moves=MAXMOVES;selected=-1;busy=false;over=false;
+  newGrid();
+  msgEl.textContent='点一个布丁，再点相邻的布丁交换（也可以滑动）';
+  render();
+}
+start();
+})();
+</script></body></html>

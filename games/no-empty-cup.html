@@ -1,0 +1,106 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-5375975061289524"><title>不许空杯 H5倒水小游戏在线玩 - 武汉见鲸</title><meta name="description" content="不许空杯倒水解谜H5版：点选杯子倒水，把同色水归到同一只杯子，5关免下载直接玩。"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5375975061289524" crossorigin="anonymous"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#16202a;background:#f7f9fb}header,footer{background:#0f2a3d;color:#fff;padding:14px 20px}nav a{color:#cfe8ff;margin-right:16px;text-decoration:none}main{max-width:820px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0}.hud{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin:10px 0}.board{background:linear-gradient(#dff2ff,#f4fbff);border-radius:16px;padding:34px 12px 26px;box-shadow:0 8px 24px rgba(15,42,61,.14)}.tubes{display:flex;flex-wrap:wrap;gap:14px;justify-content:center}.tube{width:58px;height:172px;border:4px solid #7fb3d5;border-top:0;border-radius:0 0 26px 26px;position:relative;cursor:pointer;background:rgba(255,255,255,.45);transition:transform .15s;padding:0}.tube::before{content:"";position:absolute;top:-4px;left:-7px;right:-7px;height:6px;border-radius:3px;background:#7fb3d5}.tube.sel{transform:translateY(-16px);border-color:#ff8a3d}.tube.sel::before{background:#ff8a3d}.tube.done{border-color:#3fae6a}.tube.done::before{background:#3fae6a}.seg{position:absolute;left:3px;right:3px;height:38px;border-radius:4px}.seg:first-child{border-radius:0 0 20px 20px}.ctl{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.ctl button{flex:1;min-width:110px;background:#0f6fb4;border:0;color:#fff;font-size:16px;font-weight:700;padding:13px 10px;border-radius:999px;cursor:pointer}.ctl button:disabled{background:#b9c9d6;cursor:default}.msg{min-height:30px;font-size:19px;font-weight:700;color:#0f6fb4;margin-top:14px;text-align:center}p{line-height:1.9;color:#33424f}@media(max-width:520px){.tube{width:48px;height:150px}.seg{height:33px}}
+</style></head><body><header><strong>武汉见鲸网络科技有限公司</strong><nav><a href="/">首页</a><a href="/games/">H5小游戏</a><a href="/games/cant-stop.html">停不下来</a><a href="/games/pudding-pop.html">布丁碰碰乐</a></nav></header><main>
+<h1>不许空杯 · 倒水解谜</h1>
+<div class="hud"><span>第 <b id="level">1</b> / 5 关</span><span>步数 <b id="moves">0</b></span><span>已通关 <b id="cleared">0</b> 关</span></div>
+<div class="board"><div class="tubes" id="tubes"></div><div class="msg" id="msg">点一只杯子，再点目标杯子倒水</div></div>
+<div class="ctl"><button id="undoBtn">↩ 撤销</button><button id="restartBtn">重新开始</button><button id="addBtn">＋ 加一只空杯</button><button id="nextBtn" disabled>下一关 →</button></div>
+<p>玩法：先点要倒出的杯子（杯子会抬起），再点目标杯子。只能倒进空杯，或倒在相同颜色的水面上；一次会倒出顶部连续的同色水，目标杯装不下的部分会留在原杯。每只杯子只装一种颜色（或为空）即过关。卡住时可以撤销，或加一只空杯帮忙——但加杯后本关不计入通关数，想挑战就别用。</p>
+</main><footer>© 武汉见鲸网络科技有限公司 · 联系邮箱 jianjun@jianjingwangluo.cn</footer>
+<script>
+(function(){
+"use strict";
+var CAP=4;
+var COLORS=['#e74c3c','#3498db','#2ecc71','#f39c12','#9b59b6','#e84393'];
+var NAMES=['红','蓝','绿','橙','紫','粉'];
+// 每关均经求解验证可解（杯内自下而上）
+var LEVELS=[
+ [[2,0,0,2],[1,0,1,1],[0,2,2,1],[],[]],
+ [[3,0,3,2],[3,2,0,1],[1,2,2,0],[0,1,3,1],[],[]],
+ [[0,2,4,4],[1,2,1,4],[3,0,0,3],[3,2,4,3],[0,2,1,1],[],[]],
+ [[4,2,1,3],[4,0,3,3],[2,0,0,1],[2,1,3,4],[0,2,1,4],[],[]],
+ [[3,0,4,1],[1,2,5,5],[2,1,0,5],[0,4,1,4],[2,5,3,4],[2,0,3,3],[],[]]
+];
+var tubesEl=document.getElementById('tubes'),msgEl=document.getElementById('msg');
+var levelEl=document.getElementById('level'),movesEl=document.getElementById('moves'),clearedEl=document.getElementById('cleared');
+var undoBtn=document.getElementById('undoBtn'),addBtn=document.getElementById('addBtn'),nextBtn=document.getElementById('nextBtn');
+var level=0,tubes=[],selected=-1,moves=0,history=[],usedExtra=false,won=false;
+var cleared=+(localStorage.getItem('noemptycup-cleared')||0);clearedEl.textContent=cleared;
+function clone(t){return t.map(function(x){return x.slice();});}
+function isDone(t){return t.length===CAP&&t.every(function(c){return c===t[0];});}
+function isWin(){return tubes.every(function(t){return t.length===0||isDone(t);});}
+function render(){
+  tubesEl.innerHTML='';
+  tubes.forEach(function(t,i){
+    var b=document.createElement('button');
+    b.className='tube'+(i===selected?' sel':'')+(isDone(t)?' done':'');
+    b.setAttribute('aria-label','杯子'+(i+1)+(t.length?'，顶部'+NAMES[t[t.length-1]]+'色':'，空杯'));
+    t.forEach(function(c,j){
+      var s=document.createElement('div');s.className='seg';
+      s.style.background=COLORS[c];
+      s.style.bottom=(3+j*25)+'%';s.style.height='24%';
+      if(j===0)s.style.borderRadius='0 0 20px 20px';
+      b.appendChild(s);
+    });
+    b.addEventListener('click',function(){tap(i);});
+    tubesEl.appendChild(b);
+  });
+  levelEl.textContent=level+1;movesEl.textContent=moves;
+  undoBtn.disabled=history.length===0||won;
+  addBtn.disabled=usedExtra||won;
+  nextBtn.disabled=!won;
+  nextBtn.textContent=level>=LEVELS.length-1?'再玩一遍 ↻':'下一关 →';
+}
+function load(lv){
+  level=lv;tubes=clone(LEVELS[lv]);selected=-1;moves=0;history=[];usedExtra=false;won=false;
+  msgEl.textContent='第 '+(lv+1)+' 关：点一只杯子，再点目标杯子倒水';
+  render();
+}
+function topRun(t){
+  var top=t[t.length-1],n=0;
+  for(var i=t.length-1;i>=0&&t[i]===top;i--)n++;
+  return n;
+}
+function tap(i){
+  if(won)return;
+  if(selected===-1){
+    if(tubes[i].length===0){msgEl.textContent='这只杯子是空的，选一只有水的';return;}
+    if(isDone(tubes[i])){msgEl.textContent='这杯已经倒好了，别再动它';return;}
+    selected=i;msgEl.textContent='已选第 '+(i+1)+' 只杯，点目标杯倒水';
+    render();return;
+  }
+  if(selected===i){selected=-1;msgEl.textContent='已取消选择';render();return;}
+  var src=tubes[selected],dst=tubes[i];
+  if(dst.length>=CAP){msgEl.textContent='目标杯满了，换一只';return;}
+  if(dst.length>0&&dst[dst.length-1]!==src[src.length-1]){
+    msgEl.textContent='只能倒在相同颜色上，或倒进空杯';return;
+  }
+  history.push({tubes:clone(tubes),moves:moves});
+  var amt=Math.min(topRun(src),CAP-dst.length);
+  for(var k=0;k<amt;k++)dst.push(src.pop());
+  moves++;selected=-1;
+  if(isWin()){
+    won=true;
+    if(!usedExtra&&level+1>cleared){cleared=level+1;localStorage.setItem('noemptycup-cleared',cleared);clearedEl.textContent=cleared;}
+    msgEl.textContent='🎉 过关！用了 '+moves+' 步'+(usedExtra?'（用了加杯）':'')+(level>=LEVELS.length-1?'，5关全通！':'，点「下一关」继续');
+  }else{
+    msgEl.textContent='倒好了，继续';
+  }
+  render();
+}
+undoBtn.addEventListener('click',function(){
+  var h=history.pop();if(!h)return;
+  tubes=h.tubes;moves=h.moves;selected=-1;won=false;
+  msgEl.textContent='已撤销一步';render();
+});
+document.getElementById('restartBtn').addEventListener('click',function(){load(level);});
+addBtn.addEventListener('click',function(){
+  if(usedExtra||won)return;
+  history.push({tubes:clone(tubes),moves:moves});
+  tubes.push([]);usedExtra=true;selected=-1;
+  msgEl.textContent='加了一只空杯（本关不计通关）';render();
+});
+nextBtn.addEventListener('click',function(){load((level+1)%LEVELS.length);});
+load(0);
+})();
+</script></body></html>
