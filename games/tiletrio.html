@@ -1,0 +1,125 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-5375975061289524"><title>三消连连看 H5消除小游戏在线玩 - 武汉见鲸</title><meta name="description" content="三消连连看H5版：点选没被压住的牌放进槽位，凑齐三张相同自动消除，槽位7格满了就失败，免下载直接玩。"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5375975061289524" crossorigin="anonymous"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#23301f;background:#eef6e9}header,footer{background:#0f2a3d;color:#fff;padding:14px 20px}nav a{color:#cfe8ff;margin-right:16px;text-decoration:none}main{max-width:600px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0}.hud{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin:10px 0}.board{position:relative;height:460px;background:linear-gradient(160deg,#dff0d2,#c6e3b2);border-radius:20px;box-shadow:0 10px 26px rgba(70,120,50,.22);touch-action:manipulation}.tile{position:absolute;width:58px;height:74px;border-radius:10px;border:2px solid #b9d6a4;background:#fffdf4;cursor:pointer;font-size:32px;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 8px rgba(60,90,40,.25);padding:0;transition:transform .15s,filter .15s}.tile:hover{transform:translateY(-3px)}.tile.covered{filter:brightness(.62) saturate(.6);cursor:not-allowed}.tile.covered:hover{transform:none}.tile.hint{outline:3px dashed #f2762e;z-index:99!important}.tray{display:flex;gap:6px;justify-content:center;background:#fff;border:2px solid #cfe3bd;border-radius:16px;padding:12px 8px;margin-top:16px;min-height:88px}.slot{width:52px;height:64px;border-radius:9px;border:2px dashed #c4d8ae;display:flex;align-items:center;justify-content:center;font-size:30px;background:#fbfef7}.slot.full{border-style:solid;border-color:#b9d6a4;background:#fffdf4}.slot.pop{animation:pop .35s}@keyframes pop{40%{transform:scale(1.25);background:#ffe9a8}}.ctl{display:flex;gap:10px;margin-top:16px}.ctl button{flex:1;background:#4c9a3f;border:0;color:#fff;font-size:15px;font-weight:700;padding:13px 6px;border-radius:999px;cursor:pointer}.ctl button:disabled{background:#b9cdb0;cursor:default}.msg{min-height:30px;font-size:18px;font-weight:700;color:#33691f;margin-top:14px;text-align:center}p{line-height:1.9;color:#42543a}
+</style></head><body><header><strong>武汉见鲸网络科技有限公司</strong><nav><a href="/">首页</a><a href="/games/">H5小游戏</a><a href="/games/woodblock.html">方块消消乐</a><a href="/games/numdrop.html">数字合合乐</a></nav></header><main>
+<h1>三消连连看 · 凑三张消除</h1>
+<div class="hud"><span>关卡 <b id="level">1</b> / 3</span><span>剩余牌 <b id="left">0</b></span><span>已消除 <b id="cleared">0</b> 组</span></div>
+<div class="board" id="board"></div>
+<div class="tray" id="tray"></div>
+<div class="msg" id="msg">点一张没被压住的牌，放进下方槽位</div>
+<div class="ctl"><button id="undoBtn">↩ 撤销</button><button id="shuffleBtn">🔀 洗牌</button><button id="hintBtn">💡 提示</button><button id="restartBtn">重开</button></div>
+<p>玩法：牌一层层叠着，只有没被上层牌压住的牌才能点（变暗的就是被压住了）。点选的牌会进入下方 7 格槽位，槽位里凑齐 3 张相同图案会自动消除。槽位填满又凑不齐三张，本关失败——先想好凑哪一组再下手。共 3 关，牌越来越多。每关可用一次撤销、一次洗牌。</p>
+</main><footer>© 武汉见鲸网络科技有限公司 · 联系邮箱 jianjun@jianjingwangluo.cn</footer>
+<script>
+(function(){
+"use strict";
+var FACES=['🍎','🍐','🍇','🍓','🍑','🍋','🥝','🍒','🫐','🍊'];
+var LEVELS=[{types:5,sets:2},{types:7,sets:2},{types:8,sets:3}]; /* 总牌数=types*3*sets */
+var boardEl=document.getElementById('board'),trayEl=document.getElementById('tray'),msgEl=document.getElementById('msg');
+var levelIdx=+(localStorage.getItem('trio-level')||0);if(levelIdx>=LEVELS.length)levelIdx=0;
+var tiles=[],tray=[],cleared=0,over=false,undoLeft=1,shuffleLeft=1,lastPick=null,hintIds=[];
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function start(){
+  var lv=LEVELS[levelIdx],total=lv.types*3*lv.sets;
+  var types=[];for(var s=0;s<lv.sets;s++)for(var t=0;t<lv.types;t++)for(var k=0;k<3;k++)types.push(t);
+  shuffle(types);
+  tiles=[];tray=[];cleared=0;over=false;undoLeft=1;shuffleLeft=1;lastPick=null;hintIds=[];
+  var W=boardEl.clientWidth||560,cols=6;
+  for(var i=0;i<total;i++){
+    var layer=Math.floor(i/(cols*3));
+    var pos=i%(cols*3),col=pos%cols,row=Math.floor(pos/cols);
+    var off=(layer%2)*26;
+    tiles.push({id:i,type:types[i],x:14+col*((W-28-58)/(cols-1))+off-(layer%2?13:0),
+      y:14+row*118+layer*30,layer:layer,gone:false});
+  }
+  msgEl.textContent='点一张没被压住的牌，放进下方槽位';
+  render();
+}
+function isCovered(tile){
+  return tiles.some(function(o){
+    return !o.gone&&o.layer>tile.layer&&
+      Math.abs(o.x-tile.x)<50&&Math.abs(o.y-tile.y)<64;
+  });
+}
+function render(popType){
+  document.getElementById('level').textContent=levelIdx+1;
+  document.getElementById('left').textContent=tiles.filter(function(t){return !t.gone;}).length;
+  document.getElementById('cleared').textContent=cleared;
+  boardEl.innerHTML='';
+  tiles.slice().sort(function(a,b){return a.layer-b.layer;}).forEach(function(t){
+    if(t.gone)return;
+    var b=document.createElement('button');
+    b.className='tile'+(isCovered(t)?' covered':'')+(hintIds.indexOf(t.id)>=0?' hint':'');
+    b.style.left=t.x+'px';b.style.top=t.y+'px';b.style.zIndex=t.layer+1;
+    b.textContent=FACES[t.type];b.dataset.id=t.id;
+    boardEl.appendChild(b);
+  });
+  trayEl.innerHTML='';
+  for(var i=0;i<7;i++){
+    var s=document.createElement('div');
+    s.className='slot'+(tray[i]!==undefined?' full':'')+(popType!==undefined&&tray[i]===popType?' pop':'');
+    s.textContent=tray[i]!==undefined?FACES[tray[i]]:'';
+    trayEl.appendChild(s);
+  }
+  document.getElementById('undoBtn').disabled=!lastPick||undoLeft<=0;
+  document.getElementById('shuffleBtn').disabled=shuffleLeft<=0||over;
+}
+boardEl.addEventListener('click',function(e){
+  var el=e.target.closest('.tile');if(!el||over)return;
+  var t=tiles[+el.dataset.id];
+  if(isCovered(t)){msgEl.textContent='这张被上面的牌压住了，先拿上面的';return;}
+  hintIds=[];t.gone=true;lastPick=t.id;
+  var at=tray.indexOf(t.type);
+  if(at>=0){var last=at;while(last+1<tray.length&&tray[last+1]===t.type)last++;tray.splice(last+1,0,t.type);}
+  else tray.push(t.type);
+  var count=tray.filter(function(x){return x===t.type;}).length;
+  if(count>=3){
+    tray=tray.filter(function(x){return x!==t.type;});cleared++;
+    msgEl.textContent='✨ 三张'+FACES[t.type]+'消除！';
+    lastPick=null;
+  }else msgEl.textContent='槽位 '+tray.length+'/7';
+  render(t.type);
+  if(tiles.every(function(x){return x.gone;})&&tray.length===0){
+    over=true;
+    if(levelIdx<LEVELS.length-1){localStorage.setItem('trio-level',levelIdx+1);
+      msgEl.textContent='🎉 第 '+(levelIdx+1)+' 关过关！点重开进入下一关';levelIdx++;}
+    else{localStorage.setItem('trio-level',0);msgEl.textContent='🏆 3 关全过，你是连连看高手！';}
+    render();return;
+  }
+  if(tray.length>=7){
+    over=true;msgEl.textContent='💥 槽位满了！撤销一步或洗牌重来';
+    document.getElementById('undoBtn').disabled=!(lastPick!==null&&undoLeft>0);
+    document.getElementById('shuffleBtn').disabled=shuffleLeft<=0;
+  }
+});
+document.getElementById('undoBtn').addEventListener('click',function(){
+  if(lastPick===null||undoLeft<=0)return;
+  var t=tiles[lastPick];t.gone=false;
+  var i=tray.lastIndexOf(t.type);if(i>=0)tray.splice(i,1);
+  undoLeft--;lastPick=null;over=false;msgEl.textContent='已撤销，槽位 '+tray.length+'/7';render();
+});
+document.getElementById('shuffleBtn').addEventListener('click',function(){
+  if(shuffleLeft<=0)return;
+  shuffleLeft--;over=false;
+  var alive=tiles.filter(function(t){return !t.gone;});
+  var types=shuffle(alive.map(function(t){return t.type;}));
+  alive.forEach(function(t,i){t.type=types[i];});
+  msgEl.textContent='已洗牌（本关洗牌用完）';render();
+});
+document.getElementById('hintBtn').addEventListener('click',function(){
+  if(over)return;
+  var free=tiles.filter(function(t){return !t.gone&&!isCovered(t);});
+  var pick=null;
+  tray.forEach(function(type){if(!pick)pick=free.filter(function(t){return t.type===type;})[0]||null;});
+  if(!pick){
+    var seen={};
+    free.forEach(function(t){if(seen[t.type]!==undefined&&!pick)pick=t;seen[t.type]=1;});
+  }
+  if(!pick)pick=free[0];
+  if(pick){hintIds=[pick.id];msgEl.textContent='试试先拿虚线框里的 '+FACES[pick.type];render();
+    setTimeout(function(){hintIds=[];render();},1800);}
+});
+document.getElementById('restartBtn').addEventListener('click',start);
+window.addEventListener('resize',function(){if(!tiles.some(function(t){return t.gone;}))start();else render();});
+start();
+})();
+</script></body></html>

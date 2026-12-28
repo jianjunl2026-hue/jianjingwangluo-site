@@ -1,0 +1,91 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-5375975061289524"><title>一笔连线王 H5一笔画小游戏在线玩 - 武汉见鲸</title><meta name="description" content="一笔连线王H5版：不抬手、不重复，一笔画完整个图形，5关由易到难，免下载直接玩。"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5375975061289524" crossorigin="anonymous"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#24303a;background:#f2f7fa}header,footer{background:#0f2a3d;color:#fff;padding:14px 20px}nav a{color:#cfe8ff;margin-right:16px;text-decoration:none}main{max-width:600px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0}.hud{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin:10px 0}.board{background:#fff;border-radius:20px;box-shadow:0 10px 26px rgba(30,70,100,.14);padding:10px}svg{width:100%;height:auto;display:block;touch-action:manipulation}.edge{stroke:#c3d3de;stroke-width:9;stroke-linecap:round}.edge.done{stroke:#1d9db4}.node{fill:#fff;stroke:#5b7d90;stroke-width:4;cursor:pointer}.node.cur{fill:#ffb340;stroke:#d97c06}.node.start{fill:#bfe8ef}.node.hint{stroke:#f2762e;stroke-width:6}.ctl{display:flex;gap:10px;margin-top:16px}.ctl button{flex:1;background:#1d7fa8;border:0;color:#fff;font-size:15px;font-weight:700;padding:13px 6px;border-radius:999px;cursor:pointer}.ctl button:disabled{background:#aec6d2;cursor:default}.msg{min-height:30px;font-size:18px;font-weight:700;color:#14617f;margin-top:14px;text-align:center}p{line-height:1.9;color:#42545f}
+</style></head><body><header><strong>武汉见鲸网络科技有限公司</strong><nav><a href="/">首页</a><a href="/games/">H5小游戏</a><a href="/games/numdrop.html">数字合合乐</a><a href="/games/carout.html">停车场挪车</a></nav></header><main>
+<h1>一笔连线王 · 一笔画</h1>
+<div class="hud"><span>关卡 <b id="level">1</b> / 5</span><span>已画 <b id="done">0</b> / <b id="total">0</b> 条线</span></div>
+<div class="board"><svg id="svg" viewBox="0 0 400 400" role="img" aria-label="一笔画棋盘"></svg></div>
+<div class="msg" id="msg">点一个圆点作为起点，再依次点相邻圆点连线</div>
+<div class="ctl"><button id="undoBtn">↩ 撤销</button><button id="hintBtn">💡 提示起点</button><button id="restartBtn">重开</button><button id="nextBtn" disabled>下一关 ▶</button></div>
+<p>玩法：从任意圆点出发，依次点击相邻圆点画线，每条线只能画一次、不能抬手跳到别处。把图形的每条线都画完就算过关。走进死胡同可以撤销一步或重开。共 5 关：信封、房子、五角星、双环、双房子。提示会标出推荐的起点。</p>
+</main><footer>© 武汉见鲸网络科技有限公司 · 联系邮箱 jianjun@jianjingwangluo.cn</footer>
+<script>
+(function(){
+"use strict";
+/* nodes: [x,y] 0-4坐标; edges: [a,b] */
+var LEVELS=[
+ {name:'信封',nodes:[[0,0],[4,0],[4,3],[0,3],[2,1.6]],edges:[[0,1],[1,2],[2,3],[3,0],[0,4],[1,4]]},
+ {name:'小房子',nodes:[[0,2],[4,2],[4,4],[0,4],[2,0]],edges:[[0,1],[1,2],[2,3],[3,0],[0,4],[4,1],[0,2]]},
+ {name:'五角星',nodes:[[2,0],[3.9,1.4],[3.2,3.7],[0.8,3.7],[0.1,1.4]],edges:[[0,2],[2,4],[4,1],[1,3],[3,0]]},
+ {name:'双环',nodes:[[1,1],[0,2],[1,3],[2,2],[3,1],[4,2],[3,3]],edges:[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6],[6,3]]},
+ {name:'双房子',nodes:[[0,2],[2,2],[2,4],[0,4],[1,0.6],[4,2],[4,4],[3,0.6]],edges:[[0,1],[1,2],[2,3],[3,0],[0,4],[4,1],[0,2],[1,5],[5,6],[6,2],[1,7],[7,5],[5,2]]}
+];
+var svg=document.getElementById('svg'),msgEl=document.getElementById('msg');
+var levelIdx=+(localStorage.getItem('oneline-level')||0);if(levelIdx>=LEVELS.length)levelIdx=0;
+var path=[],used={},over=false,hintNode=-1;
+function edgeKey(a,b){return a<b?a+'-'+b:b+'-'+a;}
+function px(v){return 45+v*77.5;}
+function start(){
+  path=[];used={};over=false;hintNode=-1;
+  document.getElementById('nextBtn').disabled=true;
+  msgEl.textContent='「'+LEVELS[levelIdx].name+'」点一个圆点作为起点';
+  render();
+}
+function render(){
+  var lv=LEVELS[levelIdx];
+  document.getElementById('level').textContent=levelIdx+1;
+  document.getElementById('done').textContent=Object.keys(used).length;
+  document.getElementById('total').textContent=lv.edges.length;
+  var html='';
+  lv.edges.forEach(function(e){
+    html+='<line class="edge'+(used[edgeKey(e[0],e[1])]?' done':'')+'" x1="'+px(lv.nodes[e[0]][0])+'" y1="'+px(lv.nodes[e[0]][1])+'" x2="'+px(lv.nodes[e[1]][0])+'" y2="'+px(lv.nodes[e[1]][1])+'"/>';
+  });
+  lv.nodes.forEach(function(n,i){
+    var cls='node'+(path.length&&path[path.length-1]===i?' cur':path.length&&path[0]===i?' start':'')+(i===hintNode?' hint':'');
+    html+='<circle class="'+cls+'" data-i="'+i+'" cx="'+px(n[0])+'" cy="'+px(n[1])+'" r="17"/>';
+  });
+  svg.innerHTML=html;
+  document.getElementById('undoBtn').disabled=!path.length||over;
+}
+svg.addEventListener('click',function(e){
+  var c=e.target.closest('.node');if(!c||over)return;
+  var i=+c.dataset.i,lv=LEVELS[levelIdx];
+  hintNode=-1;
+  if(!path.length){path=[i];msgEl.textContent='起点选好了，点相邻圆点连线';render();return;}
+  var cur=path[path.length-1];
+  if(i===cur)return;
+  var connected=lv.edges.some(function(ed){return (ed[0]===cur&&ed[1]===i)||(ed[0]===i&&ed[1]===cur);});
+  if(!connected){msgEl.textContent='这两个点之间没有线，点相邻的圆点';render();return;}
+  if(used[edgeKey(cur,i)]){msgEl.textContent='这条线已经画过了，不能重复';render();return;}
+  used[edgeKey(cur,i)]=1;path.push(i);
+  if(Object.keys(used).length===lv.edges.length){
+    over=true;
+    if(levelIdx<LEVELS.length-1){localStorage.setItem('oneline-level',levelIdx+1);
+      document.getElementById('nextBtn').disabled=false;
+      msgEl.textContent='🎉 「'+lv.name+'」一笔画完！点下一关';}
+    else{localStorage.setItem('oneline-level',0);msgEl.textContent='🏆 5 关全部一笔画完，你是连线王！';}
+  }else{
+    var stuck=!lv.edges.some(function(ed){
+      return (ed[0]===i||ed[1]===i)&&!used[edgeKey(ed[0],ed[1])];});
+    msgEl.textContent=stuck?'💥 走进死胡同了，撤销一步或重开':'已画 '+Object.keys(used).length+'/'+lv.edges.length+' 条，继续';
+  }
+  render();
+});
+document.getElementById('undoBtn').addEventListener('click',function(){
+  if(path.length<2){path=[];render();return;}
+  var b=path.pop(),a=path[path.length-1];
+  delete used[edgeKey(a,b)];over=false;
+  msgEl.textContent='已撤销一条线';render();
+});
+document.getElementById('hintBtn').addEventListener('click',function(){
+  var lv=LEVELS[levelIdx],deg=lv.nodes.map(function(){return 0;});
+  lv.edges.forEach(function(e){deg[e[0]]++;deg[e[1]]++;});
+  var odd=deg.map(function(d,i){return d%2?i:-1;}).filter(function(i){return i>=0;});
+  hintNode=odd.length?odd[0]:0;
+  msgEl.textContent=odd.length?'从虚线橙圈的点出发更容易一笔画完':'任意点出发都可以，试试虚线橙圈的点';
+  render();
+});
+document.getElementById('restartBtn').addEventListener('click',start);
+document.getElementById('nextBtn').addEventListener('click',function(){if(levelIdx<LEVELS.length-1){levelIdx++;start();}});
+start();
+})();
+</script></body></html>

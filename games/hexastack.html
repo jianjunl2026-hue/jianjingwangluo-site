@@ -1,0 +1,142 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-5375975061289524"><title>六边形叠叠乐 H5排序小游戏在线玩 - 武汉见鲸</title><meta name="description" content="六边形叠叠乐H5版：把彩色叠层放进六边形棋盘，相邻同色自动归并，凑满10层消除得分，免下载直接玩。"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5375975061289524" crossorigin="anonymous"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#2a2438;background:#f4f1fb}header,footer{background:#0f2a3d;color:#fff;padding:14px 20px}nav a{color:#cfe8ff;margin-right:16px;text-decoration:none}main{max-width:640px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0}.hud{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin:10px 0}.board{position:relative;height:430px;background:linear-gradient(160deg,#efe9ff,#e2d9fb);border-radius:20px;box-shadow:0 10px 26px rgba(90,60,160,.18);touch-action:manipulation}.hex{position:absolute;width:74px;height:84px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-weight:800;padding:0;transition:transform .15s,filter .15s}.hex.empty{background:#fff;box-shadow:inset 0 0 0 2px #cfc2ee;color:#b7a8dd}.hex.empty:hover{filter:brightness(.96)}.hex .top{font-size:24px;line-height:1;text-shadow:0 2px 3px rgba(0,0,0,.25)}.hex .sub{font-size:12px;opacity:.92}.hex.flash{transform:scale(1.14)}.tray{display:flex;gap:12px;margin-top:16px}.slot{flex:1;background:#fff;border:2px solid #ddd2f5;border-radius:16px;padding:12px 6px;cursor:pointer;text-align:center;min-height:104px}.slot.sel{border-color:#7b4fd0;box-shadow:0 0 0 3px rgba(123,79,208,.25);transform:translateY(-3px)}.stack{display:flex;flex-direction:column-reverse;align-items:center;gap:2px}.layer{width:52px;height:13px;border-radius:4px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}.slot .lab{font-size:13px;color:#7a6f96;margin-top:7px}.ctl{display:flex;gap:10px;margin-top:16px}.ctl button{flex:1;background:#7b4fd0;border:0;color:#fff;font-size:16px;font-weight:700;padding:13px 10px;border-radius:999px;cursor:pointer}.msg{min-height:30px;font-size:18px;font-weight:700;color:#5b34a8;margin-top:14px;text-align:center}p{line-height:1.9;color:#4c4364}
+</style></head><body><header><strong>武汉见鲸网络科技有限公司</strong><nav><a href="/">首页</a><a href="/games/">H5小游戏</a><a href="/games/screwjam.html">螺丝拆拆乐</a><a href="/games/woodblock.html">方块消消乐</a></nav></header><main>
+<h1>六边形叠叠乐 · 叠层排序</h1>
+<div class="hud"><span>分数 <b id="score">0</b></span><span>消除组 <b id="clears">0</b></span><span>最高分 <b id="best">0</b></span></div>
+<div class="board" id="board"></div>
+<div class="tray" id="tray"></div>
+<div class="msg" id="msg">先点下方一摞叠层，再点棋盘空格放下</div>
+<div class="ctl"><button id="restartBtn">重新开始</button></div>
+<p>玩法：下方有 3 摞彩色叠层，点选一摞再点棋盘上的空格放下。放下后，相邻格子顶层如果是同一种颜色，会自动归并到一起；某一格顶层同色叠满 10 层就会消除得分，并可能连锁。棋盘 19 格全满又放不下时游戏结束，尽量把同色堆在一起、留出空格。</p>
+</main><footer>© 武汉见鲸网络科技有限公司 · 联系邮箱 jianjun@jianjingwangluo.cn</footer>
+<script>
+(function(){
+"use strict";
+var COLORS=['#ff6b8a','#ffb340','#4fc96f','#4a90e2','#9b59d0','#ff7a45'];
+var NAMES=['粉','黄','绿','蓝','紫','橙'];
+var DIRS=[[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+var cells=[],tray=[null,null,null],selected=-1,score=0,clears=0,over=false,busy=false;
+var best=+(localStorage.getItem('hexa-best')||0);
+var boardEl=document.getElementById('board'),trayEl=document.getElementById('tray'),msgEl=document.getElementById('msg');
+document.getElementById('best').textContent=best;
+function key(q,r){return q+','+r;}
+function buildCells(){
+  cells=[];
+  for(var q=-2;q<=2;q++)for(var r=-2;r<=2;r++){
+    if(Math.abs(q+r)>2)continue;
+    cells.push({q:q,r:r,stack:[]});
+  }
+}
+function cellAt(q,r){for(var i=0;i<cells.length;i++)if(cells[i].q===q&&cells[i].r===r)return cells[i];return null;}
+function topSeg(stack){
+  if(!stack.length)return null;
+  var c=stack[stack.length-1],n=0;
+  for(var i=stack.length-1;i>=0&&stack[i]===c;i--)n++;
+  return{c:c,n:n};
+}
+function makeStack(){
+  var main=Math.floor(Math.random()*COLORS.length);
+  var n=3+Math.floor(Math.random()*4); /* 3-6 层主色 */
+  var s=[];for(var i=0;i<n;i++)s.push(main);
+  if(Math.random()<0.35){var sub=(main+1+Math.floor(Math.random()*(COLORS.length-1)))%COLORS.length;
+    var m=1+Math.floor(Math.random()*3);for(var j=0;j<m;j++)s.unshift(sub);}
+  return s;
+}
+function refill(){for(var i=0;i<3;i++)if(!tray[i])tray[i]=makeStack();}
+function render(flashKey){
+  document.getElementById('score').textContent=score;
+  document.getElementById('clears').textContent=clears;
+  boardEl.innerHTML='';
+  var W=boardEl.clientWidth||600,cx=W/2,cy=215,sx=Math.min(76,(W-78)/4),sy=sx*0.87,hw=sx,hh=sx*1.135;
+  cells.forEach(function(cell){
+    var x=cx+(cell.q+cell.r/2)*sx-hw/2,y=cy+cell.r*sy-hh/2;
+    var b=document.createElement('button');
+    var seg=topSeg(cell.stack);
+    b.className='hex'+(seg?'':' empty')+(flashKey===key(cell.q,cell.r)?' flash':'');
+    b.style.left=x+'px';b.style.top=y+'px';b.style.width=hw+'px';b.style.height=hh+'px';
+    if(seg){b.style.background=COLORS[seg.c];
+      b.innerHTML='<span class="top">'+seg.n+'</span><span class="sub">'+NAMES[seg.c]+'色 · 共'+cell.stack.length+'层</span>';}
+    else b.innerHTML='<span class="top">＋</span>';
+    b.dataset.q=cell.q;b.dataset.r=cell.r;
+    boardEl.appendChild(b);
+  });
+  trayEl.innerHTML='';
+  tray.forEach(function(s,i){
+    var d=document.createElement('button');
+    d.className='slot'+(i===selected?' sel':'');d.dataset.i=i;
+    if(s){
+      var seg=topSeg(s);
+      d.innerHTML='<div class="stack">'+s.map(function(c){return '<div class="layer" style="background:'+COLORS[c]+'"></div>';}).join('')+'</div><div class="lab">顶层'+NAMES[seg.c]+'色 ×'+seg.n+'</div>';
+    }else d.innerHTML='<div class="lab">空</div>';
+    trayEl.appendChild(d);
+  });
+}
+function sleep(ms){return new Promise(function(res){setTimeout(res,ms);});}
+async function settle(start){
+  var chain=0;
+  while(true){
+    var moved=false;
+    /* 相邻同色归并到层数最多的一格 */
+    for(var i=0;i<cells.length;i++){
+      var a=cells[i],sa=topSeg(a.stack);if(!sa)continue;
+      for(var d=0;d<6;d++){
+        var b=cellAt(a.q+DIRS[d][0],a.r+DIRS[d][1]);if(!b)continue;
+        var sb=topSeg(b.stack);if(!sb||sb.c!==sa.c)continue;
+        var from=sa.n>=sb.n?b:a,to=sa.n>=sb.n?a:b;
+        var seg=topSeg(from.stack);
+        for(var k=0;k<seg.n;k++){from.stack.pop();to.stack.push(seg.c);}
+        moved=true;chain++;
+        render(key(to.q,to.r));await sleep(260);
+        break;
+      }
+      if(moved)break;
+    }
+    if(moved)continue;
+    /* 满10消除 */
+    var cleared=false;
+    for(var j=0;j<cells.length;j++){
+      var seg2=topSeg(cells[j].stack);
+      if(seg2&&seg2.n>=10){
+        for(var m=0;m<seg2.n;m++)cells[j].stack.pop();
+        clears++;var gain=seg2.n*10*(chain>1?2:1);score+=gain;
+        msgEl.textContent='✨ '+NAMES[seg2.c]+'色叠满 '+seg2.n+' 层消除，+'+gain+' 分！';
+        cleared=true;render(key(cells[j].q,cells[j].r));await sleep(320);break;
+      }
+    }
+    if(!cleared)break;
+  }
+}
+trayEl.addEventListener('click',function(e){
+  var s=e.target.closest('.slot');if(!s||over||busy)return;
+  var i=+s.dataset.i;if(!tray[i])return;
+  selected=selected===i?-1:i;render();
+});
+boardEl.addEventListener('click',async function(e){
+  var h=e.target.closest('.hex');if(!h||over||busy)return;
+  if(selected<0){msgEl.textContent='先点下方一摞叠层';return;}
+  var cell=cellAt(+h.dataset.q,+h.dataset.r);
+  if(cell.stack.length){msgEl.textContent='这格已经有叠层了，找空格放';return;}
+  busy=true;
+  cell.stack=tray[selected].slice();tray[selected]=null;selected=-1;
+  render(key(cell.q,cell.r));await sleep(200);
+  await settle(cell);
+  refill();busy=false;render();
+  if(cells.every(function(c){return c.stack.length>0;})){
+    over=true;
+    if(score>best){best=score;localStorage.setItem('hexa-best',best);document.getElementById('best').textContent=best;}
+    msgEl.textContent='棋盘满了！本局 '+score+' 分，消除 '+clears+' 组，再来一局';
+  }else if(!msgEl.textContent||msgEl.textContent.indexOf('消除')<0){
+    msgEl.textContent='放好了，继续把同色堆到一起';
+  }
+});
+document.getElementById('restartBtn').addEventListener('click',start);
+window.addEventListener('resize',function(){render();});
+function start(){
+  buildCells();tray=[null,null,null];refill();
+  selected=-1;score=0;clears=0;over=false;busy=false;
+  msgEl.textContent='先点下方一摞叠层，再点棋盘空格放下';
+  render();
+}
+start();
+})();
+</script></body></html>

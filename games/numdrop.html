@@ -1,0 +1,76 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="google-adsense-account" content="ca-pub-5375975061289524"><title>数字合合乐 H5数字合成小游戏在线玩 - 武汉见鲸</title><meta name="description" content="数字合合乐H5版：点一列投下数字方块，相同数字相撞合成翻倍，连锁合成冲高分，免下载直接玩。"><script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5375975061289524" crossorigin="anonymous"></script><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;margin:0;color:#2c2416;background:#fdf6e9}header,footer{background:#0f2a3d;color:#fff;padding:14px 20px}nav a{color:#cfe8ff;margin-right:16px;text-decoration:none}main{max-width:560px;margin:0 auto;padding:20px 16px 48px}h1{font-size:28px;margin:8px 0}.hud{display:flex;gap:16px;flex-wrap:wrap;font-weight:600;margin:10px 0}.next{display:flex;align-items:center;gap:12px;margin:12px 0;font-weight:700}.nextTile{width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:800;box-shadow:inset 0 -5px 0 rgba(0,0,0,.2)}.board{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;background:#f3e5c8;padding:12px;border-radius:18px;box-shadow:0 10px 26px rgba(150,105,30,.22)}.col{display:flex;flex-direction:column-reverse;gap:8px;cursor:pointer;border-radius:12px;padding:4px}.col:hover{background:rgba(255,255,255,.55)}.cell{aspect-ratio:1;border-radius:12px;background:rgba(255,255,255,.6);display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff;font-size:clamp(18px,5vw,26px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18);transition:transform .18s}.cell.empty{box-shadow:inset 0 2px 5px rgba(150,105,30,.25)}.cell.merged{animation:pop .35s}@keyframes pop{40%{transform:scale(1.22)}}.ctl{display:flex;gap:10px;margin-top:16px}.ctl button{flex:1;background:#e08a1e;border:0;color:#fff;font-size:16px;font-weight:700;padding:13px 10px;border-radius:999px;cursor:pointer}.msg{min-height:30px;font-size:18px;font-weight:700;color:#a8640c;margin-top:14px;text-align:center}p{line-height:1.9;color:#5c4c30}
+</style></head><body><header><strong>武汉见鲸网络科技有限公司</strong><nav><a href="/">首页</a><a href="/games/">H5小游戏</a><a href="/games/tiletrio.html">三消连连看</a><a href="/games/oneline.html">一笔连线王</a></nav></header><main>
+<h1>数字合合乐 · 投数字合成</h1>
+<div class="hud"><span>分数 <b id="score">0</b></span><span>最大数字 <b id="maxNum">0</b></span><span>最高分 <b id="best">0</b></span></div>
+<div class="next">下一个 <div class="nextTile" id="nextTile">2</div><span style="color:#8a7550;font-weight:400">点下方任意一列投下</span></div>
+<div class="board" id="board"></div>
+<div class="msg" id="msg">把相同数字叠在一起合成更大的数字</div>
+<div class="ctl"><button id="restartBtn">重新开始</button></div>
+<p>玩法：点任意一列，上方的数字方块就会落到这一列顶部。如果落点下面是相同数字，两个会合成一个翻倍的新数字；合成后的数字如果又和下面相同，会继续连锁合成，分数更高。每一列最多叠 7 个，5 列全部叠满又合不掉时游戏结束。尽量把大数字留在同一列底部。</p>
+</main><footer>© 武汉见鲸网络科技有限公司 · 联系邮箱 jianjun@jianjingwangluo.cn</footer>
+<script>
+(function(){
+"use strict";
+var COLS=5,ROWS=7;
+var COLORS={2:'#f6c453',4:'#f29b38',8:'#ef7d3c',16:'#e85d4f',32:'#d64570',64:'#b83a8c',128:'#8e44ad',256:'#5b5bd6',512:'#3b6fd4',1024:'#2a9d8f',2048:'#1d7a5f'};
+var cols=[],next=2,score=0,over=false,busy=false,mergedAt=null;
+var best=+(localStorage.getItem('numdrop-best')||0);
+var boardEl=document.getElementById('board'),msgEl=document.getElementById('msg'),nextEl=document.getElementById('nextTile');
+document.getElementById('best').textContent=best;
+function colorOf(v){return COLORS[v]||'#14604a';}
+function maxOnBoard(){var m=0;cols.forEach(function(c){c.forEach(function(v){if(v>m)m=v;});});return m;}
+function drawNext(){
+  var m=maxOnBoard(),pool=[2,2,2,4,4,8];
+  if(m>=64)pool.push(16);if(m>=256)pool.push(32);
+  next=pool[Math.floor(Math.random()*pool.length)];
+}
+function render(){
+  document.getElementById('score').textContent=score;
+  document.getElementById('maxNum').textContent=maxOnBoard()||'-';
+  nextEl.textContent=next;nextEl.style.background=colorOf(next);
+  boardEl.innerHTML='';
+  cols.forEach(function(col,ci){
+    var d=document.createElement('div');d.className='col';d.dataset.i=ci;
+    for(var r=0;r<ROWS;r++){
+      var cell=document.createElement('div');
+      var v=col[r];
+      cell.className='cell'+(v?'':' empty')+(mergedAt&&mergedAt[0]===ci&&mergedAt[1]===r?' merged':'');
+      if(v){cell.style.background=colorOf(v);cell.textContent=v>=1024?(v/1024)+'K':v;}
+      d.appendChild(cell);
+    }
+    boardEl.appendChild(d);
+  });
+}
+function sleep(ms){return new Promise(function(res){setTimeout(res,ms);});}
+boardEl.addEventListener('click',async function(e){
+  var colEl=e.target.closest('.col');if(!colEl||over||busy)return;
+  var ci=+colEl.dataset.i,col=cols[ci];
+  if(col.length>=ROWS){msgEl.textContent='这一列满了，换一列投';return;}
+  busy=true;mergedAt=null;
+  col.push(next);render();await sleep(180);
+  var chain=0;
+  while(col.length>=2&&col[col.length-1]===col[col.length-2]){
+    var v=col.pop()*2;col[col.length-1]=v;chain++;
+    var gain=v*chain;score+=gain;
+    mergedAt=[ci,col.length-1];
+    msgEl.textContent=(chain>1?'连锁合成 ×'+chain+'！':'合成 ')+v+'，+'+gain+' 分';
+    render();await sleep(300);
+  }
+  mergedAt=null;drawNext();busy=false;render();
+  if(cols.every(function(c){return c.length>=ROWS;})){
+    over=true;
+    if(score>best){best=score;localStorage.setItem('numdrop-best',best);document.getElementById('best').textContent=best;}
+    msgEl.textContent='🧱 全部叠满！本局 '+score+' 分，最大数字 '+maxOnBoard()+'，再来一局';
+  }
+});
+document.getElementById('restartBtn').addEventListener('click',start);
+function start(){
+  cols=[[],[],[],[],[]];score=0;over=false;busy=false;mergedAt=null;
+  drawNext();
+  msgEl.textContent='把相同数字叠在一起合成更大的数字';
+  render();
+}
+start();
+})();
+</script></body></html>
